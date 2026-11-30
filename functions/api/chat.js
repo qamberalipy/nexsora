@@ -5,11 +5,12 @@
  */
 
 const UPSTREAM_CHAT_URL = 'https://nexsora-backend.vercel.app/api/chat';
+const DEFAULT_PUBLIC_KEY = 'a03353221674_nx_live_public';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, X-NEXSORA-KEY',
 };
 
 function jsonResponse(payload, status = 200) {
@@ -37,15 +38,17 @@ export async function onRequestPost(context) {
     }
 
     const rawBody = await context.request.text();
-    const apiKey = (context.env && context.env.NEXSORA_PUBLIC_API_KEY) || '';
+    const apiKey = String((context.env && context.env.NEXSORA_PUBLIC_API_KEY) || DEFAULT_PUBLIC_KEY).trim();
     const clientIp = context.request.headers.get('CF-Connecting-IP') || '';
 
     const upstreamRes = await fetch(UPSTREAM_CHAT_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
         'X-NEXSORA-KEY': apiKey,
         'X-Forwarded-For': clientIp,
+        'User-Agent': 'NEXSORA-Cloudflare-Edge/2.0',
       },
       body: rawBody,
     });

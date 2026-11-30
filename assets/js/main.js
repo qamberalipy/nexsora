@@ -1,6 +1,7 @@
 const NEXSORA_API_CONFIG = {
   baseUrl: '', // Same-origin Cloudflare Pages Edge Proxy (/api/contact & /api/chat)
-  localFallbackUrl: 'https://nexsora-backend.vercel.app', // Used only on file:// or localhost without Wrangler
+  localFallbackUrl: 'https://nexsora-backend.vercel.app', // Used on file:// or localhost without Wrangler
+  publicApiKey: 'a03353221674_nx_live_public',
 };
 
 /**
@@ -31,7 +32,11 @@ const NEXSORA_API_CONFIG = {
     const bodyJson = JSON.stringify(payloadObj);
     const reqInit = {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-NEXSORA-KEY': NEXSORA_API_CONFIG.publicApiKey,
+      },
       body: bodyJson,
     };
 
@@ -790,17 +795,38 @@ const NEXSORA_API_CONFIG = {
           history: historySnapshot,
         });
 
-        const data = await res.json();
-        if (!res.ok || !data || typeof data.reply !== 'string' || !data.reply.trim()) {
-          throw new Error('Invalid or unavailable chat API response');
+        const rawBodyText = await res.text();
+        let data = null;
+        try {
+          data = rawBodyText ? JSON.parse(rawBodyText) : null;
+        } catch (parseErr) {
+          const err = new Error('Non-JSON response from /api/chat');
+          err.status = res.status;
+          err.detail = rawBodyText.slice(0, 200);
+          throw err;
         }
 
-        const rawReply = data.reply.trim();
+        const rawReply = String(
+          (data && (data.reply || data.response || data.message)) || ''
+        ).trim();
+
+        if (!res.ok || !data || data.success === false || !rawReply) {
+          const err = new Error('Upstream /api/chat error or empty reply');
+          err.status = res.status;
+          err.detail = (data && (data.error || data.message)) || rawBodyText.slice(0, 200);
+          throw err;
+        }
+
         typingEl.remove();
         addMessage(formatAiReply(rawReply), 'bot');
         pushHistory('user', trimmed);
         pushHistory('assistant', rawReply);
       } catch (err) {
+        console.warn(
+          '[NEXSORA AI Fallback]',
+          err && err.status !== undefined ? err.status : 'NETWORK_ERROR',
+          (err && (err.detail || err.message)) || err
+        );
         typingEl.remove();
         const fallbackHtml = getBotReply(trimmed);
         addMessage(fallbackHtml, 'bot');
