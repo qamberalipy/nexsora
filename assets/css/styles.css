@@ -2597,3 +2597,19 @@ textarea.form-control {
   justify-content: center;
   margin: -1.75rem -1.75rem 1.25rem -1.75rem;
 }
+
+/* ===== Service Card Compact Vector Constraints ===== */
+.service-card .svg-illustration {
+  max-height: 115px;
+  width: 100%;
+  margin-bottom: 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.service-card .svg-illustration svg {
+  width: 100%;
+  height: 105px;
+  max-height: 105px;
+  display: block;
+}
