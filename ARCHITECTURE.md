@@ -14,7 +14,7 @@
 | Fonts | Google Fonts: `Plus Jakarta Sans` (500–800, display) and `Inter` (400–600, body) |
 | Graphics | 100% inline `<svg>`, with no raster images |
 | Hosting | Cloudflare Pages (static), clean URLs via folder `index.html` |
-| Backend | Cloudflare Pages Function: `/functions/api/contact.js` → `POST /api/contact` |
+| Backend | **Cloudflare Pages Edge Proxies** (`/functions/api/contact.js`, `/functions/api/chat.js`, reading `context.env.NEXSORA_PUBLIC_API_KEY`) → **Vercel Flask API** (`https://nexsora-backend.vercel.app`) |
 | Build | **None** |
 
 ---
@@ -39,7 +39,9 @@ nexsora-website/
 │   ├── css/styles.css                  # Entire design system + page sections + Iteration 7 visual layer
 │   └── js/main.js                      # All client behavior (10 initializers)
 ├── functions/
-│   └── api/contact.js                  # Cloudflare Pages Function: lead intake API
+│   └── api/
+│       ├── contact.js                  # Cloudflare Pages Edge Proxy -> Vercel /api/contact
+│       └── chat.js                     # Cloudflare Pages Edge Proxy -> Vercel /api/chat
 ├── _headers                            # Cloudflare security headers + immutable asset caching
 ├── robots.txt                          # Allow all + sitemap pointer
 ├── sitemap.xml                         # 7 canonical URLs
@@ -237,8 +239,8 @@ Each initializer returns early if its DOM hooks are missing, so the same script 
 | `initSmoothScroll()` | `a[href^="#"]` | Smooth-scrolls to in-page anchors (`auto` when reduced motion is on) |
 | `initFaqAccordion()` | `[data-faq-list]` › `[data-faq-item]` › `[data-faq-trigger]` + `[data-faq-panel]` | Toggles `.is-open` on the item, `aria-expanded` on the trigger, `aria-hidden` on the panel; one-open-at-a-time within a `[data-faq-list]` |
 | `initPortfolioFilter()` | `[data-filter]` buttons, `[data-categories]` cards | Filters by space-separated categories (`all`, `web-shopify`, `ai-automation`, `crm`); sets `.is-active` + `aria-pressed` on pills and `.is-hidden` on cards; supports `/work?category=<value>` |
-| `initContactForm()` | `#nexsora-contact-form`, `#inquiry-service`, `#hosting-plan-group`, `#hosting-plan`, `#selection-summary-card`, `#form-status`, `#contact-submit-btn` | Query-param hydration, live summary card, client validation, `POST /api/contact` (see §6–7) |
-| `initNexsoraAiWidget()` | creates `.ai-widget-root` with `#nexsora-ai-panel`, `[data-ai-toggle]`, `[data-ai-close]`, `[data-ai-messages]`, `[data-ai-form]`, `[data-ai-input]`, `[data-ai-chip]` | Floating "Ask NEXSORA AI" assistant on every page. **Rule-based, client-only (no API call).** Keyword router `getBotReply()`: hosting/price/`li-` → hosting plans; crm/hubspot/zoho/salesforce/dynamics → CRM comparison; wordpress/shopify/web → web services; ai/bot/whatsapp → AI solutions; fallback → `/contact`. Chips: `hosting`, `crm`, `web`, `quote`. User text uses `textContent`; bot replies use trusted static HTML |
+| `initContactForm()` | `#nexsora-contact-form`, `#inquiry-service`, `#hosting-plan-group`, `#hosting-plan`, `#selection-summary-card`, `#form-status`, `#contact-submit-btn` | Query-param hydration, live summary card, spinner loading state, same-origin `POST /api/contact`, rich `.form-status-success` glass confirmation card with 1-click `.copy-ticket-btn`, and `.form-status-error` glass alerts with `mailto:Connect@Nexsorasolution.com` fallback |
+| `initNexsoraAiWidget()` | creates `.ai-widget-root` with `#nexsora-ai-panel`, `[data-ai-toggle]`, `[data-ai-close]`, `[data-ai-messages]`, `[data-ai-form]`, `[data-ai-input]`, `[data-ai-chip]` | Floating "Ask NEXSORA AI" assistant calling same-origin `POST /api/chat` (`chatHistory` capped at 6, `.ai-typing-indicator`, smooth `.ai-msg-enter` animation, rich HTML-escaped `formatAiReply()` renderer for bold, `<ul><li>` lists, and `.ai-chat-link` pills, with seamless local `getBotReply()` fallback) |
 | `initSmoothReveal()` | `.bento-grid` › `.glass-card`, `.glass-card-dark`, `.section-header` | Adds `.reveal-item` with staggered `transitionDelay` (`(index % 4) × 60ms` → 0/60/120/180ms); an `IntersectionObserver` (`threshold 0.08`, `rootMargin 0 0 -24px 0`) adds `.is-revealed` once. Reveals everything immediately on reduced motion or when the observer is unsupported. Skips elements inside `header` or `.ai-widget-root` |
 
 ### FAQ markup contract (copy exactly)
@@ -323,63 +325,39 @@ Hydration logic (in `initContactForm()`):
 | `message` | `#inquiry-message` | ≥ 10 chars |
 | `website_url_hp` | honeypot input (visually hidden) | must stay empty |
 
-Submit flow: the button is disabled and reads "Sending Inquiry..." → `fetch('/api/contact', {method:'POST', JSON})`. On success, `#form-status.is-success` shows `data.message`, the form resets, and the summary card re-renders. On an API error, `.is-error` shows `data.error`. On a network failure (e.g. local file preview), it shows an **offline preview** success message with a locally generated `NX-…` reference.
+Submit flow: `NEXSORA_API_CONFIG` at the top of `/assets/js/main.js` sets `baseUrl: ''` (same-origin Cloudflare Pages Functions) with `localFallbackUrl: 'https://nexsora-backend.vercel.app'` used only when previewing on `file://` or `localhost` without Wrangler. On submit, the button disables with `.btn-spinner` + `"Sending Inquiry..."` and calls `POST /api/contact`. When `data.success` is true, `#form-status` renders `.form-status-success` containing the `NX-…` `.ticket-badge`, a 1-click `.copy-ticket-btn`, and receipt confirmation from `Connect@Nexsorasolution.com`, while resetting inputs and keeping `#selection-summary-card` intact. On `400` / `429` / `500` or network errors, `#form-status` renders `.form-status-error` with the server's `data.error` message and a direct `mailto:Connect@Nexsorasolution.com` link.
 
 ---
 
-## 7. Cloudflare Pages Function: `POST /api/contact`
+## 7. Cloudflare Pages Edge Proxies & Upstream Vercel API
 
-File: `/functions/api/contact.js`. Exports `onRequestPost`, `onRequestOptions` (204 + CORS), and `onRequest` (fallback → `405 {"success":false,"error":"Method not allowed."}`).
-
-**CORS headers:** `Access-Control-Allow-Origin: *`, `Allow-Methods: POST, OPTIONS`, `Allow-Headers: Content-Type`. Responses are `application/json; charset=utf-8`.
-
-### Request
-`Content-Type: application/json` is required, otherwise the function returns `400 "Expected application/json payload."`.
-```json
-{
-  "name": "Ayesha Khan",
-  "email": "ayesha@company.com",
-  "phone": "+92 300 1234567",
-  "company": "Company Ltd",
-  "service": "hosting",
-  "plan": "Li-Three",
-  "budget": "Hosting Plan Only (Rs. 3,600 – Rs. 15,000/yr)",
-  "message": "We need hosting for our WordPress site.",
-  "website_url_hp": ""
-}
+### 7.1 Frontend Config (`/assets/js/main.js`)
+```js
+const NEXSORA_API_CONFIG = {
+  baseUrl: '', // Same-origin Cloudflare Pages Edge Proxy (/api/contact & /api/chat)
+  localFallbackUrl: 'https://nexsora-backend.vercel.app', // Used only on file:// or localhost without Wrangler
+};
 ```
+No secret or API key is exposed in client-side JS.
 
-### Processing order
-1. **Honeypot:** if `website_url_hp` is non-empty, the function returns a fake **success** (200, with an `NX-` reference) and sends nothing.
-2. **Sanitize:** each field is passed through `sanitizeText()`, which strips `<…>` tags, trims, and truncates. Max lengths: name 120, email 160, phone 40, company 140, service 80, plan 40, budget 120, message 3000.
-3. **Validate** (400 on failure, `{ success:false, error }`):
-   - `name` ≥ 2 → "Please enter your full name (at least 2 characters)."
-   - `email` regex → "Please provide a valid work email address."
-   - `phone` ≥ 7 → "Please provide a valid phone or WhatsApp number."
-   - `service` non-empty → "Please select a service or hosting inquiry."
-   - `message` ≥ 10 → "Please share at least 10 characters about your project or hosting needs."
-4. **Reference ID:** `` `NX-${Date.now().toString(36).toUpperCase()}` `` (e.g. `NX-MBX3K9Q2`).
-5. **Lead record:** `{ referenceId, name, email, phone, company|'N/A', service, plan|'N/A', budget|'N/A', message, submittedAt (ISO) }`.
-6. **Optional email** (if `env.RESEND_API_KEY`): `POST https://api.resend.com/emails`, from `NEXSORA Lead Engine <noreply@nexsorasolution.com>` to `Connect@Nexsorasolution.com`, `reply_to` = the lead's email, subject `[NX-…] New NEXSORA Inquiry: <service> (<plan>)`, plain-text body.
-7. **Optional webhook** (if `env.LEAD_WEBHOOK_URL`): `POST` the lead record as JSON (for Slack, a CRM, or a WhatsApp automation).
+### 7.2 Edge Proxy Functions (`/functions/api/contact.js` & `/functions/api/chat.js`)
+Both Cloudflare Pages Functions export `onRequestPost`, `onRequestOptions` (`204`), and `onRequest` (`405`):
+1. Read `const apiKey = (context.env && context.env.NEXSORA_PUBLIC_API_KEY) || '';` from Cloudflare Pages Secrets.
+2. Forward the incoming JSON `POST` body to `https://nexsora-backend.vercel.app/api/contact` or `https://nexsora-backend.vercel.app/api/chat` with headers:
+   - `Content-Type: application/json`
+   - `X-NEXSORA-KEY: <apiKey>`
+   - `X-Forwarded-For: context.request.headers.get('CF-Connecting-IP') || ''`
+3. Return the exact upstream HTTP status code and `application/json` body (or `502` JSON if upstream is unreachable).
 
-### Responses
-```json
-// 200
-{ "success": true, "referenceId": "NX-MBX3K9Q2", "message": "Thank you! Your inquiry has been logged by NEXSORA. Reference ID: NX-MBX3K9Q2" }
-// 400
-{ "success": false, "error": "Please provide a valid work email address." }
-// 500 (any thrown error, including Resend/webhook failures)
-{ "success": false, "error": "Unable to process your inquiry right now. Please try again or email Connect@Nexsorasolution.com." }
-```
-
-### Environment variables (Cloudflare Pages → Settings → Environment variables / Secrets)
-| Variable | Required | Purpose |
-|---|---|---|
-| `RESEND_API_KEY` | Optional | Enables lead notification email via Resend (the sender domain must be verified in Resend) |
-| `LEAD_WEBHOOK_URL` | Optional | Forwards the JSON lead record to an automation endpoint |
-
-With neither set, the API still validates and returns a reference ID, but the lead isn't delivered anywhere. Configure at least one in production.
+### 7.3 Endpoint Payloads & Environment Secrets
+- **`POST /api/contact`**:
+  - Request JSON: `{ name, email, phone, company, service, plan, budget, message, website_url_hp }`
+  - Response JSON: `{ success: true, referenceId: "NX-...", message }` (`200`) or `{ success: false, error: "..." }` (`400` / `429` / `500`).
+- **`POST /api/chat`**:
+  - Request JSON: `{ message: "<user text>", history: [{ role: "user"|"assistant", content: "..." }] }` (capped at last 6 messages)
+  - Response JSON: `{ reply: "<markdown/text>" }` (rendered client-side by `formatAiReply()` into HTML-escaped paragraphs, `<ul><li>` bullet lists, `<strong>`, and `.ai-chat-link` pills; falls back to `getBotReply()` if offline).
+- **Cloudflare Pages Secret Required:**
+  - `NEXSORA_PUBLIC_API_KEY`: Shared secret authenticating edge-to-Vercel requests via `X-NEXSORA-KEY`.
 
 ---
 

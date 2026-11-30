@@ -18,7 +18,7 @@
 | LinkedIn | `https://www.linkedin.com/company/nexsora-solution/` |
 | Location | Karachi, Pakistan — serving Pakistan (PK) and global clients |
 | What we sell | Web Development (Custom / WordPress / Shopify), AI Chatbots & Workflow Automation, Custom CRM (HubSpot, Zoho, Salesforce, Dynamics 365), Managed Linux Web Hosting (5 tiers, PKR pricing) |
-| Hosting platform | **Cloudflare Pages** (static) + **Cloudflare Pages Functions** (`/functions/api/contact.js`) |
+| Hosting platform | **Cloudflare Pages** (static frontend + edge proxy functions in `/functions/api/contact.js` and `/functions/api/chat.js`) → **Vercel Flask API** (`https://nexsora-backend.vercel.app`) |
 | Build step | **None.** Files are served exactly as they sit on disk. |
 
 ---
@@ -105,10 +105,11 @@ Every `<linearGradient>`, `<radialGradient>`, `<clipPath>`, `<mask>`, or `<filte
 - **Never invent prices, specs, plan names, or client metrics.** Use `BUSINESS_SPECS.md` only. Web, AI, and CRM projects are **quote-based**, so don't publish fixed prices for them.
 - Prices: `Rs. 3,600 / yr` style in UI copy; numeric `"3600"` + `"PKR"` in JSON-LD.
 
-### Lead flow
-- Every conversion CTA points to `/contact`, optionally with a supported `?service=` or `?plan=` value (full list in `ARCHITECTURE.md §5`). Never invent a new query value without adding the matching `<option>` in `/contact/index.html` and an entry in `main.js` (`SERVICE_INFO` or `HOSTING_PLANS`).
-- Never remove the honeypot field `website_url_hp` or loosen server-side validation in `/functions/api/contact.js`.
-- Never hard-code secrets. `RESEND_API_KEY` and `LEAD_WEBHOOK_URL` are Cloudflare Pages environment secrets.
+### Lead flow & Edge-Proxied Backend API
+- Browser JS in `/assets/js/main.js` calls same-origin `/api/contact` and `/api/chat` (`NEXSORA_API_CONFIG.baseUrl = ''`, with automatic `localFallbackUrl` only on `file://` or `localhost` without Wrangler). **Never hard-code any API key in frontend JS.**
+- Cloudflare Pages Functions (`/functions/api/contact.js` and `/functions/api/chat.js`) read `context.env.NEXSORA_PUBLIC_API_KEY` from Cloudflare Pages Secrets and proxy `POST` requests to `https://nexsora-backend.vercel.app/api/contact` and `/api/chat` with `X-NEXSORA-KEY` and `X-Forwarded-For` (`CF-Connecting-IP`).
+- Every conversion CTA points to `/contact`, optionally with a supported `?service=` or `?plan=` value (full list in `ARCHITECTURE.md §6`). Never invent a new query value without adding the matching `<option>` in `/contact/index.html` and an entry in `main.js` (`SERVICE_INFO` or `HOSTING_PLANS`).
+- Never remove the honeypot field `website_url_hp`. Always HTML-escape untrusted server/LLM text first (`formatAiReply()` / `escapeHtml()`) before rendering HTML inside `#form-status` or `.ai-msg-bot`, and preserve the local keyword fallback (`getBotReply()`) so offline/network errors never break the chat UI.
 
 ---
 
