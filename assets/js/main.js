@@ -402,12 +402,12 @@
           updateUI();
         } else {
           statusBox.className = 'form-status is-error';
-          statusBox.textContent = data.error || 'Please check your inputs and try again.';
+          statusBox.textContent = data.error || 'Please check your inputs and try again, or email Connect@Nexsorasolution.com.';
         }
       } catch (err) {
         const localRef = `NX-${Date.now().toString(36).toUpperCase()}`;
         statusBox.className = 'form-status is-success';
-        statusBox.textContent = `Offline preview mode: Inquiry validated locally (Reference ID: ${localRef}). When deployed on Cloudflare Pages, this submits directly to /api/contact.`;
+        statusBox.textContent = `Offline preview mode: Inquiry validated locally (Reference ID: ${localRef}). When deployed on Cloudflare Pages, this submits directly to /api/contact — or email Connect@Nexsorasolution.com.`;
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;
@@ -507,7 +507,10 @@
       if (q.includes('ai') || q.includes('bot') || q.includes('whatsapp')) {
         return 'We build custom AI chatbots trained on your catalogs &amp; SOPs for Web and WhatsApp, synced directly to your CRM. <a href="/services/ai-crm">See AI Solutions &rarr;</a>';
       }
-      return 'Tell us what you want to build, automate, or host and our team will reply within 4 business hours. <a href="/contact">Get a Custom Quote &rarr;</a>';
+      if (q.includes('email') || q.includes('contact') || q.includes('social') || q.includes('linkedin') || q.includes('instagram') || q.includes('facebook')) {
+        return 'Reach our engineering desk at <a href="mailto:Connect@Nexsorasolution.com">Connect@Nexsorasolution.com</a>, or connect with us on <a href="https://www.linkedin.com/company/nexsora-solution/" target="_blank" rel="noopener noreferrer">LinkedIn</a>, <a href="https://www.facebook.com/share/1JRr4tGeYB/" target="_blank" rel="noopener noreferrer">Facebook</a>, and <a href="https://www.instagram.com/nexsorasolutions" target="_blank" rel="noopener noreferrer">Instagram</a>.';
+      }
+      return 'Tell us what you want to build, automate, or host and our team will reply within 4 business hours—or email <a href="mailto:Connect@Nexsorasolution.com">Connect@Nexsorasolution.com</a>. <a href="/contact">Get a Custom Quote &rarr;</a>';
     };
 
     root.querySelectorAll('[data-ai-chip]').forEach((chip) => {

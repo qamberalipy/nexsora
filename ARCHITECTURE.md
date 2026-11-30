@@ -107,14 +107,14 @@ At runtime JS also injects `.liquid-aurora` (prepended to `<body>`) and `.ai-wid
 | Route | `<title>` | JSON-LD `@type`s |
 |---|---|---|
 | `/` | NEXSORA \| Web Development, AI Automation, Custom CRM & Cloud Hosting | `Organization`, `WebSite`, `FAQPage` |
-| `/services/web-development` | Custom Website, WordPress & Shopify Development \| NEXSORA | `Service`, `FAQPage` |
-| `/services/ai-crm` | AI Chatbots, Workflow Automation & Custom CRM Solutions \| NEXSORA | `Service`, `FAQPage` |
-| `/hosting` | Linux Web Hosting Plans in Pakistan \| Free SSL & .com Domain \| NEXSORA | `@graph`: `OfferCatalog` → 5 × `Product` + `Offer` (PKR), `FAQPage` |
+| `/services/web-development` | Custom Website, WordPress & Shopify Development \| NEXSORA | `Service` (`provider: Organization`), `FAQPage` |
+| `/services/ai-crm` | AI Chatbots, Workflow Automation & Custom CRM Solutions \| NEXSORA | `Service` (`provider: Organization`), `FAQPage` |
+| `/hosting` | Linux Web Hosting Plans in Pakistan \| Free SSL & .com Domain \| NEXSORA | `@graph`: `Organization`, `OfferCatalog` → 5 × `Product` + `Offer` (PKR), `FAQPage` |
 | `/work` | Case Studies, Portfolio & Verified Client Reviews \| NEXSORA | `CollectionPage`, `Organization` |
 | `/about` | About NEXSORA \| Unified Web Engineering, AI Automation & CRM Consultancy | `AboutPage`, `Organization` |
 | `/contact` | Get a Quote, Book an AI/CRM Audit or Order Hosting \| NEXSORA | `ContactPage`, `Organization` |
 
-Canonical: `https://nexsorasolution.com/` for home; `https://nexsorasolution.com/<route>` (no trailing slash) elsewhere.
+Canonical: `https://nexsorasolution.com/` for home; `https://nexsorasolution.com/<route>` (no trailing slash) elsewhere. Every page's `Organization` JSON-LD object includes `"email": "Connect@Nexsorasolution.com"`, `"url": "https://Nexsorasolution.com"`, and `"sameAs"` pointing to NEXSORA's official Facebook (`https://www.facebook.com/share/1JRr4tGeYB/`), Instagram (`https://www.instagram.com/nexsorasolutions`), and LinkedIn (`https://www.linkedin.com/company/nexsora-solution/`) profiles.
 
 ---
 
@@ -360,7 +360,7 @@ File: `/functions/api/contact.js`. Exports `onRequestPost`, `onRequestOptions` (
    - `message` ≥ 10 → "Please share at least 10 characters about your project or hosting needs."
 4. **Reference ID:** `` `NX-${Date.now().toString(36).toUpperCase()}` `` (e.g. `NX-MBX3K9Q2`).
 5. **Lead record:** `{ referenceId, name, email, phone, company|'N/A', service, plan|'N/A', budget|'N/A', message, submittedAt (ISO) }`.
-6. **Optional email** (if `env.RESEND_API_KEY`): `POST https://api.resend.com/emails`, from `NEXSORA Lead Engine <noreply@nexsorasolution.com>` to `hello@nexsorasolution.com`, `reply_to` = the lead's email, subject `[NX-…] New NEXSORA Inquiry: <service> (<plan>)`, plain-text body.
+6. **Optional email** (if `env.RESEND_API_KEY`): `POST https://api.resend.com/emails`, from `NEXSORA Lead Engine <noreply@nexsorasolution.com>` to `Connect@Nexsorasolution.com`, `reply_to` = the lead's email, subject `[NX-…] New NEXSORA Inquiry: <service> (<plan>)`, plain-text body.
 7. **Optional webhook** (if `env.LEAD_WEBHOOK_URL`): `POST` the lead record as JSON (for Slack, a CRM, or a WhatsApp automation).
 
 ### Responses
@@ -370,7 +370,7 @@ File: `/functions/api/contact.js`. Exports `onRequestPost`, `onRequestOptions` (
 // 400
 { "success": false, "error": "Please provide a valid work email address." }
 // 500 (any thrown error, including Resend/webhook failures)
-{ "success": false, "error": "Unable to process your inquiry right now. Please try again or email hello@nexsorasolution.com." }
+{ "success": false, "error": "Unable to process your inquiry right now. Please try again or email Connect@Nexsorasolution.com." }
 ```
 
 ### Environment variables (Cloudflare Pages → Settings → Environment variables / Secrets)

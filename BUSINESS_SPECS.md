@@ -10,9 +10,12 @@
 | Fact | Value |
 |---|---|
 | Brand name | **NEXSORA** |
-| Website | `https://nexsorasolution.com` |
-| Email (public + lead inbox) | `hello@nexsorasolution.com` |
+| Official Website | `https://Nexsorasolution.com` (display: `Nexsorasolution.com` or `https://Nexsorasolution.com`; normalized lowercase `https://nexsorasolution.com` in canonical/sitemap/robots) |
+| Official Email (public + lead inbox) | `Connect@Nexsorasolution.com` (`mailto:Connect@Nexsorasolution.com`) |
 | Transactional sender (Worker) | `NEXSORA Lead Engine <noreply@nexsorasolution.com>` |
+| Facebook | `https://www.facebook.com/share/1JRr4tGeYB/` |
+| Instagram | `https://www.instagram.com/nexsorasolutions` |
+| LinkedIn | `https://www.linkedin.com/company/nexsora-solution/` |
 | Location | Karachi, Pakistan |
 | Market | Pakistan (PK) and global clients |
 | Response promise | Reply within **4 business hours** |

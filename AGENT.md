@@ -11,8 +11,11 @@
 | Field | Value |
 |---|---|
 | Brand | **NEXSORA** (always uppercase in copy and logo) |
-| Production URL | `https://nexsorasolution.com` |
-| Official email | `hello@nexsorasolution.com` |
+| Official Website | `https://Nexsorasolution.com` (use normalized lowercase `https://nexsorasolution.com` inside `<link rel="canonical">`, `sitemap.xml`, and `robots.txt`) |
+| Official Email | `Connect@Nexsorasolution.com` (`mailto:Connect@Nexsorasolution.com`) |
+| Facebook | `https://www.facebook.com/share/1JRr4tGeYB/` |
+| Instagram | `https://www.instagram.com/nexsorasolutions` |
+| LinkedIn | `https://www.linkedin.com/company/nexsora-solution/` |
 | Location | Karachi, Pakistan — serving Pakistan (PK) and global clients |
 | What we sell | Web Development (Custom / WordPress / Shopify), AI Chatbots & Workflow Automation, Custom CRM (HubSpot, Zoho, Salesforce, Dynamics 365), Managed Linux Web Hosting (5 tiers, PKR pricing) |
 | Hosting platform | **Cloudflare Pages** (static) + **Cloudflare Pages Functions** (`/functions/api/contact.js`) |
@@ -96,8 +99,9 @@ Every `<linearGradient>`, `<radialGradient>`, `<clipPath>`, `<mask>`, or `<filte
 - Bind behavior through `data-*` attributes or IDs, not styling classes.
 - Inject user input with `textContent`, not `innerHTML`.
 
-### Copy
+### Copy & Brand Links
 - No placeholder text (no "Lorem ipsum"). Write sharp, authoritative B2B/SME copy.
+- **Never revert official contact or social links to placeholders** (`#`, bare `facebook.com`, or legacy emails). Always preserve `Connect@Nexsorasolution.com`, `https://Nexsorasolution.com`, Facebook (`https://www.facebook.com/share/1JRr4tGeYB/`), Instagram (`https://www.instagram.com/nexsorasolutions`), and LinkedIn (`https://www.linkedin.com/company/nexsora-solution/`) across footers, JSON-LD `sameAs` arrays, JS helpers, and the Cloudflare Worker.
 - **Never invent prices, specs, plan names, or client metrics.** Use `BUSINESS_SPECS.md` only. Web, AI, and CRM projects are **quote-based**, so don't publish fixed prices for them.
 - Prices: `Rs. 3,600 / yr` style in UI copy; numeric `"3600"` + `"PKR"` in JSON-LD.
 
