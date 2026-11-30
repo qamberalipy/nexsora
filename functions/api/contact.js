@@ -101,7 +101,7 @@ export async function onRequestPost(context) {
         },
         body: JSON.stringify({
           from: 'NEXSORA Lead Engine <noreply@nexsorasolution.com>',
-          to: ['hello@nexsorasolution.com'],
+          to: ['Connect@Nexsorasolution.com'],
           reply_to: email,
           subject: `[${referenceId}] New NEXSORA Inquiry: ${service}${plan ? ` (${plan})` : ''}`,
           text: [
@@ -137,7 +137,7 @@ export async function onRequestPost(context) {
     });
   } catch (err) {
     return jsonResponse(
-      { success: false, error: 'Unable to process your inquiry right now. Please try again or email hello@nexsorasolution.com.' },
+      { success: false, error: 'Unable to process your inquiry right now. Please try again or email Connect@Nexsorasolution.com.' },
       500
     );
   }
