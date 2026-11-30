@@ -1,12 +1,54 @@
+const NEXSORA_API_CONFIG = {
+  baseUrl: '', // Same-origin Cloudflare Pages Edge Proxy (/api/contact & /api/chat)
+  localFallbackUrl: 'https://nexsora-backend.vercel.app', // Used only on file:// or localhost without Wrangler
+};
+
 /**
- * NEXSORA Shared Navigation & Shell Behavior
- * - Active route highlighter
- * - Mobile glass drawer toggle
- * - Services dropdown accessibility
- * - Smooth scroll for anchor links
+ * NEXSORA Shared Navigation, Lead Engine & Live AI Assistant
+ * - Same-origin Cloudflare Pages Edge Proxy client (zero exposed secrets)
+ * - Active route highlighter, mobile drawer, dropdown, FAQ & portfolio filter
+ * - Rich glass /api/contact confirmation & live Markdown /api/chat widget
  */
 (function () {
   'use strict';
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function isLocalPreviewHost() {
+    const proto = window.location.protocol;
+    const host = window.location.hostname;
+    return proto === 'file:' || host === 'localhost' || host === '127.0.0.1';
+  }
+
+  async function postNexsoraApi(endpointPath, payloadObj) {
+    const bodyJson = JSON.stringify(payloadObj);
+    const reqInit = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: bodyJson,
+    };
+
+    if (window.location.protocol === 'file:') {
+      return fetch(`${NEXSORA_API_CONFIG.localFallbackUrl}${endpointPath}`, reqInit);
+    }
+
+    const primaryUrl = `${NEXSORA_API_CONFIG.baseUrl}${endpointPath}`;
+    const res = await fetch(primaryUrl, reqInit);
+
+    // If previewing on localhost without Wrangler (static server returns 404/405 for /api/*), fall back to Vercel URL
+    if ((res.status === 404 || res.status === 405) && isLocalPreviewHost() && !NEXSORA_API_CONFIG.baseUrl) {
+      return fetch(`${NEXSORA_API_CONFIG.localFallbackUrl}${endpointPath}`, reqInit);
+    }
+
+    return res;
+  }
 
   function normalizePath(pathname) {
     if (!pathname) return '/';
@@ -343,10 +385,73 @@
     serviceSelect.addEventListener('change', updateUI);
     planSelect.addEventListener('change', updateUI);
 
+    const renderFormError = (msgText) => {
+      const safeErr = escapeHtml(msgText);
+      statusBox.className = 'form-status is-error form-status-error';
+      statusBox.innerHTML = `
+        <div class="status-card-head">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <strong>Attention Needed</strong>
+        </div>
+        <p class="status-card-body">${safeErr} You can also reach our desk directly at <a href="mailto:Connect@Nexsorasolution.com">Connect@Nexsorasolution.com</a>.</p>
+      `;
+    };
+
+    const renderFormSuccess = (refId) => {
+      const safeRef = escapeHtml(refId);
+      statusBox.className = 'form-status is-success form-status-success';
+      statusBox.innerHTML = `
+        <div class="status-card-head">
+          <span class="status-check-badge" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </span>
+          <strong>Inquiry Received &amp; Confirmed</strong>
+        </div>
+        <div class="ticket-row">
+          <span class="ticket-badge">Ticket Reference: <strong>${safeRef}</strong></span>
+          <button type="button" class="copy-ticket-btn" data-copy-ticket="${safeRef}">Copy ID</button>
+        </div>
+        <p class="status-card-body">A confirmation receipt has been sent to your inbox from <strong>Connect@Nexsorasolution.com</strong>. Our solutions team will respond within 4 business hours.</p>
+      `;
+
+      const copyBtn = statusBox.querySelector('[data-copy-ticket]');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const ticketVal = copyBtn.getAttribute('data-copy-ticket') || '';
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(ticketVal);
+            } else {
+              const temp = document.createElement('textarea');
+              temp.value = ticketVal;
+              document.body.appendChild(temp);
+              temp.select();
+              document.execCommand('copy');
+              temp.remove();
+            }
+            copyBtn.textContent = 'Copied \u2713';
+            copyBtn.classList.add('is-copied');
+            setTimeout(() => {
+              copyBtn.textContent = 'Copy ID';
+              copyBtn.classList.remove('is-copied');
+            }, 2000);
+          } catch (_) {
+            copyBtn.textContent = ticketVal;
+          }
+        });
+      }
+    };
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       statusBox.className = 'form-status';
-      statusBox.textContent = '';
+      statusBox.innerHTML = '';
 
       const formData = new FormData(form);
       const payload = {
@@ -363,54 +468,57 @@
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (payload.name.length < 2) {
-        statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please enter your full name (at least 2 characters).';
+        renderFormError('Please enter your full name (at least 2 characters).');
         return;
       }
       if (!emailRegex.test(payload.email)) {
-        statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please enter a valid work email address.';
+        renderFormError('Please enter a valid work email address.');
         return;
       }
       if (payload.phone.length < 7) {
-        statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please enter a valid phone or WhatsApp number.';
+        renderFormError('Please enter a valid phone or WhatsApp number.');
         return;
       }
       if (payload.message.length < 10) {
-        statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please share at least 10 characters about your project or hosting needs.';
+        renderFormError('Please share at least 10 characters about your project or hosting needs.');
         return;
       }
 
-      const originalText = submitBtn.textContent;
+      const originalBtnHtml = submitBtn.innerHTML;
+      const preservedService = serviceSelect.value;
+      const preservedPlan = planSelect.value;
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Sending Inquiry...';
+      submitBtn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span><span>Sending Inquiry...</span>';
 
       try {
-        const res = await fetch('/api/contact', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
+        const res = await postNexsoraApi('/api/contact', payload);
+        const data = await res.json().catch(() => ({}));
 
-        if (res.ok && data.success) {
-          statusBox.className = 'form-status is-success';
-          statusBox.textContent = data.message;
+        if (res.ok && data && data.success) {
+          const refId =
+            data.referenceId || data.ticketId || data.reference_id || `NX-${Date.now().toString(36).toUpperCase()}`;
+          renderFormSuccess(refId);
+
           form.reset();
+          serviceSelect.value = preservedService;
+          planSelect.value = preservedPlan;
           updateUI();
         } else {
-          statusBox.className = 'form-status is-error';
-          statusBox.textContent = data.error || 'Please check your inputs and try again, or email Connect@Nexsorasolution.com.';
+          let errMsg = data.error || data.message || '';
+          if (res.status === 400) {
+            errMsg = errMsg || 'Please review your form inputs and try again.';
+          } else if (res.status === 429) {
+            errMsg = errMsg || 'Too many requests submitted recently. Please wait a moment and try again.';
+          } else if (!errMsg) {
+            errMsg = 'Unable to process your inquiry right now.';
+          }
+          renderFormError(errMsg);
         }
       } catch (err) {
-        const localRef = `NX-${Date.now().toString(36).toUpperCase()}`;
-        statusBox.className = 'form-status is-success';
-        statusBox.textContent = `Offline preview mode: Inquiry validated locally (Reference ID: ${localRef}). When deployed on Cloudflare Pages, this submits directly to /api/contact — or email Connect@Nexsorasolution.com.`;
+        renderFormError('Unable to reach our server right now. Please check your connection and try again.');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
+        submitBtn.innerHTML = originalBtnHtml;
       }
     });
   }
@@ -464,6 +572,18 @@
     const messagesEl = root.querySelector('[data-ai-messages]');
     const formEl = root.querySelector('[data-ai-form]');
     const inputEl = root.querySelector('[data-ai-input]');
+    const sendBtn = root.querySelector('.ai-widget-send');
+    const chipBtns = root.querySelectorAll('[data-ai-chip]');
+
+    let chatHistory = [];
+    let isAwaitingReply = false;
+
+    const pushHistory = (role, content) => {
+      chatHistory.push({ role, content: String(content || '').trim() });
+      if (chatHistory.length > 6) {
+        chatHistory = chatHistory.slice(-6);
+      }
+    };
 
     const setOpen = (isOpen) => {
       panel.classList.toggle('is-open', isOpen);
@@ -481,58 +601,231 @@
       toggleBtn.focus();
     });
 
-    const addMessage = (htmlContent, sender) => {
-      const msg = document.createElement('div');
-      msg.className = `ai-msg ${sender === 'user' ? 'ai-msg-user' : 'ai-msg-bot'}`;
-      if (sender === 'user') {
-        msg.textContent = htmlContent;
+    const scrollToBottom = () => {
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typeof messagesEl.scrollTo === 'function') {
+        messagesEl.scrollTo({
+          top: messagesEl.scrollHeight,
+          behavior: prefersReduced ? 'auto' : 'smooth',
+        });
       } else {
-        msg.innerHTML = htmlContent;
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+    };
+
+    const addMessage = (content, sender) => {
+      const msg = document.createElement('div');
+      msg.className = `ai-msg ai-msg-bubble ai-msg-enter ${sender === 'user' ? 'ai-msg-user' : 'ai-msg-bot'}`;
+      if (sender === 'user') {
+        msg.textContent = content;
+      } else {
+        msg.innerHTML = content;
       }
       messagesEl.appendChild(msg);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      scrollToBottom();
+    };
+
+    const buildAnchorTag = (rawHref, labelHtml) => {
+      const nexsoraMatch = rawHref.match(/^https?:\/\/(?:www\.)?nexsorasolution\.com(\/.*)?$/i);
+      if (nexsoraMatch) {
+        const localPath = nexsoraMatch[1] || '/';
+        return `<a href="${localPath}" class="ai-chat-link">${labelHtml} &rarr;</a>`;
+      }
+      if (rawHref.startsWith('/')) {
+        return `<a href="${rawHref}" class="ai-chat-link">${labelHtml} &rarr;</a>`;
+      }
+      if (rawHref.toLowerCase().startsWith('mailto:')) {
+        return `<a href="${rawHref}" class="ai-chat-link">${labelHtml}</a>`;
+      }
+      return `<a href="${rawHref}" class="ai-chat-link" target="_blank" rel="noopener noreferrer">${labelHtml} &nearr;</a>`;
+    };
+
+    const formatAiReply = (rawText) => {
+      let safe = escapeHtml(rawText);
+      const linkTokens = [];
+      const stashLink = (anchorHtml) => {
+        const token = `\u0000AILINK${linkTokens.length}\u0000`;
+        linkTokens.push(anchorHtml);
+        return token;
+      };
+
+      // 1. Markdown links: [Label](URL)
+      safe = safe.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[a-zA-Z0-9/_?=&amp;%-]*|mailto:[^\s)]+)\)/gi,
+        (_, label, rawUrl) => {
+          const cleanUrl = rawUrl.replace(/&amp;/g, '&');
+          const cleanLabel = label.replace(/\s*(?:&rarr;|→)\s*$/i, '');
+          return stashLink(buildAnchorTag(escapeHtml(cleanUrl), cleanLabel));
+        }
+      );
+
+      // 2. Full https://Nexsorasolution.com/... URLs
+      safe = safe.replace(
+        /https?:\/\/(?:www\.)?nexsorasolution\.com(\/[a-zA-Z0-9/_?=&amp;%-]*)?/gi,
+        (fullMatch) => {
+          let trimmed = fullMatch;
+          let trailing = '';
+          while (/[.,!?;:]$/.test(trimmed)) {
+            trailing = trimmed.slice(-1) + trailing;
+            trimmed = trimmed.slice(0, -1);
+          }
+          const cleanUrl = trimmed.replace(/&amp;/g, '&');
+          const displayPath = cleanUrl.replace(/^https?:\/\/(?:www\.)?nexsorasolution\.com/i, '') || 'Nexsorasolution.com';
+          return stashLink(buildAnchorTag(escapeHtml(cleanUrl), escapeHtml(displayPath))) + trailing;
+        }
+      );
+
+      // 3. Official email address
+      safe = safe.replace(
+        /\bConnect@Nexsorasolution\.com\b/gi,
+        (match) => stashLink(`<a href="mailto:Connect@Nexsorasolution.com" class="ai-chat-link">${match}</a>`)
+      );
+
+      // 4. Clean internal routes (/hosting, /contact, /services/web-development, /services/ai-crm, /work, /about)
+      safe = safe.replace(
+        /(^|[\s(])(\/(?:services\/web-development|services\/ai-crm|hosting|work|about|contact)(?:\?[a-zA-Z0-9_=&amp;%-]+)?)(?=$|[\s).,!?;:])/g,
+        (_, prefix, routePath) => {
+          const cleanHref = escapeHtml(routePath.replace(/&amp;/g, '&'));
+          return `${prefix}${stashLink(`<a href="${cleanHref}" class="ai-chat-link">${routePath} &rarr;</a>`)}`;
+        }
+      );
+
+      // 5. Bold emphasis
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+      // 6. Structured bullet lists & paragraph blocks
+      const lines = safe.split(/\r?\n/);
+      const htmlBlocks = [];
+      let listItems = [];
+      let paraLines = [];
+
+      const flushList = () => {
+        if (listItems.length) {
+          htmlBlocks.push(`<ul>${listItems.map((li) => `<li>${li}</li>`).join('')}</ul>`);
+          listItems = [];
+        }
+      };
+
+      const flushPara = () => {
+        if (paraLines.length) {
+          htmlBlocks.push(`<p>${paraLines.join('<br>')}</p>`);
+          paraLines = [];
+        }
+      };
+
+      lines.forEach((line) => {
+        const trimmedLine = line.trim();
+        if (!trimmedLine) {
+          flushList();
+          flushPara();
+          return;
+        }
+        const bulletMatch = trimmedLine.match(/^(?:[-*]|\u2022)\s+(.+)$/);
+        if (bulletMatch) {
+          flushPara();
+          listItems.push(bulletMatch[1]);
+        } else {
+          flushList();
+          paraLines.push(trimmedLine);
+        }
+      });
+
+      flushList();
+      flushPara();
+
+      const combined = htmlBlocks.join('');
+      return combined.replace(/\u0000AILINK(\d+)\u0000/g, (_, idx) => linkTokens[Number(idx)] || '');
     };
 
     const getBotReply = (query) => {
       const q = query.toLowerCase();
+      if (q.includes('quote') || q.includes('custom quote')) {
+        return 'Ready to start? Fill out our quick project or hosting form and receive a response within 4 business hours. <a href="/contact" class="ai-chat-link">Open Quote Form &rarr;</a>';
+      }
       if (q.includes('hosting') || q.includes('price') || q.includes('li-')) {
-        return 'Our 5 Linux plans run from <strong>Li-One (Rs. 3,600/yr)</strong> to <strong>Li-Five (Rs. 15,000/yr)</strong>. Every plan includes Free SSL, Softaculous, and weekly backups—plus a <strong>Free .com domain</strong> on Li-Two &amp; above. <a href="/hosting">Compare all 5 plans &rarr;</a>';
+        return 'Our 5 Linux plans run from <strong>Li-One (Rs. 3,600/yr)</strong> to <strong>Li-Five (Rs. 15,000/yr)</strong>. Every plan includes Free SSL, Softaculous, and weekly backups—plus a <strong>Free .com domain</strong> on Li-Two &amp; above. <a href="/hosting" class="ai-chat-link">Compare all 5 plans &rarr;</a>';
       }
       if (q.includes('crm') || q.includes('hubspot') || q.includes('zoho') || q.includes('salesforce') || q.includes('dynamics')) {
-        return '<strong>HubSpot</strong> excels for inbound sales, <strong>Zoho CRM</strong> offers top SME value, <strong>Salesforce</strong> scales for complex enterprise pipelines, and <strong>Dynamics 365</strong> fits Microsoft 365/ERP stacks. <a href="/services/ai-crm">Explore AI &amp; CRM &rarr;</a>';
+        return '<strong>HubSpot</strong> excels for inbound sales, <strong>Zoho CRM</strong> offers top SME value, <strong>Salesforce</strong> scales for complex enterprise pipelines, and <strong>Dynamics 365</strong> fits Microsoft 365/ERP stacks. <a href="/services/ai-crm" class="ai-chat-link">Explore AI &amp; CRM &rarr;</a>';
       }
       if (q.includes('wordpress') || q.includes('shopify') || q.includes('web')) {
-        return 'Pick <strong>WordPress</strong> for flexible corporate sites or WooCommerce catalogs, and <strong>Shopify</strong> for fast-scaling retail e-commerce with built-in checkout. <a href="/services/web-development">Explore Web Services &rarr;</a>';
+        return 'Pick <strong>WordPress</strong> for flexible corporate sites or WooCommerce catalogs, and <strong>Shopify</strong> for fast-scaling retail e-commerce with built-in checkout. <a href="/services/web-development" class="ai-chat-link">Explore Web Services &rarr;</a>';
       }
       if (q.includes('ai') || q.includes('bot') || q.includes('whatsapp')) {
-        return 'We build custom AI chatbots trained on your catalogs &amp; SOPs for Web and WhatsApp, synced directly to your CRM. <a href="/services/ai-crm">See AI Solutions &rarr;</a>';
+        return 'We build custom AI chatbots trained on your catalogs &amp; SOPs for Web and WhatsApp, synced directly to your CRM. <a href="/services/ai-crm" class="ai-chat-link">See AI Solutions &rarr;</a>';
       }
       if (q.includes('email') || q.includes('contact') || q.includes('social') || q.includes('linkedin') || q.includes('instagram') || q.includes('facebook')) {
-        return 'Reach our engineering desk at <a href="mailto:Connect@Nexsorasolution.com">Connect@Nexsorasolution.com</a>, or connect with us on <a href="https://www.linkedin.com/company/nexsora-solution/" target="_blank" rel="noopener noreferrer">LinkedIn</a>, <a href="https://www.facebook.com/share/1JRr4tGeYB/" target="_blank" rel="noopener noreferrer">Facebook</a>, and <a href="https://www.instagram.com/nexsorasolutions" target="_blank" rel="noopener noreferrer">Instagram</a>.';
+        return 'Reach our engineering desk at <a href="mailto:Connect@Nexsorasolution.com" class="ai-chat-link">Connect@Nexsorasolution.com</a>, or connect with us on <a href="https://www.linkedin.com/company/nexsora-solution/" class="ai-chat-link" target="_blank" rel="noopener noreferrer">LinkedIn</a>, <a href="https://www.facebook.com/share/1JRr4tGeYB/" class="ai-chat-link" target="_blank" rel="noopener noreferrer">Facebook</a>, and <a href="https://www.instagram.com/nexsorasolutions" class="ai-chat-link" target="_blank" rel="noopener noreferrer">Instagram</a>.';
       }
-      return 'Tell us what you want to build, automate, or host and our team will reply within 4 business hours—or email <a href="mailto:Connect@Nexsorasolution.com">Connect@Nexsorasolution.com</a>. <a href="/contact">Get a Custom Quote &rarr;</a>';
+      return 'Tell us what you want to build, automate, or host and our team will reply within 4 business hours—or email <a href="mailto:Connect@Nexsorasolution.com" class="ai-chat-link">Connect@Nexsorasolution.com</a>. <a href="/contact" class="ai-chat-link">Get a Custom Quote &rarr;</a>';
     };
 
-    root.querySelectorAll('[data-ai-chip]').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const key = chip.getAttribute('data-ai-chip');
-        const label = chip.textContent;
-        addMessage(label, 'user');
-        if (key === 'quote') {
-          addMessage('Ready to start? Fill out our quick project or hosting form and receive a response within 4 business hours. <a href="/contact">Open Quote Form &rarr;</a>', 'bot');
-        } else {
-          addMessage(getBotReply(key), 'bot');
+    const setBusyState = (busy) => {
+      isAwaitingReply = busy;
+      if (sendBtn) sendBtn.disabled = busy;
+      chipBtns.forEach((btn) => {
+        btn.disabled = busy;
+      });
+    };
+
+    const sendChatQuery = async (userText) => {
+      const trimmed = String(userText || '').trim();
+      if (!trimmed || isAwaitingReply) return;
+
+      addMessage(trimmed, 'user');
+      setBusyState(true);
+
+      const typingEl = document.createElement('div');
+      typingEl.className = 'ai-typing-indicator';
+      typingEl.setAttribute('aria-label', 'NEXSORA AI is typing');
+      typingEl.innerHTML = '<span></span><span></span><span></span>';
+      messagesEl.appendChild(typingEl);
+      scrollToBottom();
+
+      const historySnapshot = chatHistory.slice(-6);
+
+      try {
+        const res = await postNexsoraApi('/api/chat', {
+          message: trimmed,
+          history: historySnapshot,
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data || typeof data.reply !== 'string' || !data.reply.trim()) {
+          throw new Error('Invalid or unavailable chat API response');
         }
+
+        const rawReply = data.reply.trim();
+        typingEl.remove();
+        addMessage(formatAiReply(rawReply), 'bot');
+        pushHistory('user', trimmed);
+        pushHistory('assistant', rawReply);
+      } catch (err) {
+        typingEl.remove();
+        const fallbackHtml = getBotReply(trimmed);
+        addMessage(fallbackHtml, 'bot');
+        const plainFallback = fallbackHtml.replace(/<[^>]*>/g, '');
+        pushHistory('user', trimmed);
+        pushHistory('assistant', plainFallback);
+      } finally {
+        setBusyState(false);
+        scrollToBottom();
+      }
+    };
+
+    chipBtns.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const label = chip.textContent.trim();
+        sendChatQuery(label);
       });
     });
 
     formEl.addEventListener('submit', (event) => {
       event.preventDefault();
       const text = inputEl.value.trim();
-      if (!text) return;
-      addMessage(text, 'user');
+      if (!text || isAwaitingReply) return;
       inputEl.value = '';
-      addMessage(getBotReply(text), 'bot');
+      sendChatQuery(text);
     });
   }
 

@@ -2613,3 +2613,264 @@ textarea.form-control {
   max-height: 105px;
   display: block;
 }
+
+/* ===== Live AI Chat Typing Indicator & Link Styling ===== */
+.ai-typing-indicator {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(0, 168, 150, 0.24);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.ai-typing-indicator span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #00A896;
+  opacity: 0.35;
+  animation: aiDotPulse 1.2s infinite ease-in-out;
+}
+
+.ai-typing-indicator span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.ai-typing-indicator span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes aiDotPulse {
+  0%, 80%, 100% {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+  40% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-typing-indicator span {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+.ai-msg-bot a.ai-chat-link,
+.ai-chat-link {
+  color: #00A896;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color var(--transition-fast);
+}
+
+.ai-msg-bot a.ai-chat-link:hover,
+.ai-chat-link:hover {
+  color: var(--brand-teal-hover);
+}
+
+.ai-widget-send:disabled,
+.ai-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.form-status a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ===== Edge Proxy Glass Status Cards, Copy Ticket & Rich AI Chat Bubbles ===== */
+.btn-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2.2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  margin-right: 0.5rem;
+  vertical-align: -3px;
+  animation: spin360 0.75s linear infinite;
+}
+
+@keyframes spin360 {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-spinner { animation: none; }
+}
+
+.form-status-success {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(0, 168, 150, 0.08) 100%);
+  border: 1px solid rgba(0, 168, 150, 0.42);
+  box-shadow: 0 12px 28px -6px rgba(0, 168, 150, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #064E3B;
+}
+
+.form-status-error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.05rem 1.2rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.13) 0%, rgba(239, 68, 68, 0.1) 100%);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  box-shadow: 0 10px 24px -6px rgba(239, 68, 68, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #7F1D1D;
+}
+
+.status-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.status-check-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #00A896, #10B981);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.status-card-body {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.ticket-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ticket-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 168, 150, 0.38);
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  color: #0F5132;
+}
+
+.copy-ticket-btn {
+  padding: 0.32rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 168, 150, 0.45);
+  background: #00A896;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.copy-ticket-btn:hover {
+  background: var(--brand-teal-hover);
+}
+
+.copy-ticket-btn.is-copied {
+  background: #059669;
+  border-color: #059669;
+}
+
+.ai-msg-enter {
+  animation: fadeSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-msg-enter {
+    animation: none;
+  }
+}
+
+.ai-msg-bubble p {
+  margin: 0;
+}
+
+.ai-msg-bubble p + p,
+.ai-msg-bubble p + ul,
+.ai-msg-bubble ul + p {
+  margin-top: 0.5rem;
+}
+
+.ai-msg-bubble ul {
+  margin: 0.35rem 0;
+  padding-left: 1.15rem;
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.ai-msg-bubble li {
+  line-height: 1.45;
+}
+
+.ai-msg-bot a.ai-chat-link,
+.ai-chat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.52rem;
+  margin: 0.1rem 0.08rem;
+  border-radius: 9999px;
+  background: rgba(0, 168, 150, 0.12);
+  border: 1px solid rgba(0, 168, 150, 0.3);
+  color: #008F7F;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.ai-msg-bot a.ai-chat-link:hover,
+.ai-chat-link:hover {
+  background: #00A896;
+  color: #FFFFFF;
+}

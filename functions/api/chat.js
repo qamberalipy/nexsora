@@ -1,0 +1,74 @@
+/**
+ * Cloudflare Pages Edge Proxy: POST /api/chat
+ * Reads NEXSORA_PUBLIC_API_KEY from Cloudflare Pages Secrets and proxies
+ * AI assistant messages to https://nexsora-backend.vercel.app/api/chat.
+ */
+
+const UPSTREAM_CHAT_URL = 'https://nexsora-backend.vercel.app/api/chat';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+export async function onRequestOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
+}
+
+export async function onRequestPost(context) {
+  try {
+    const contentType = context.request.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return jsonResponse({ success: false, error: 'Expected application/json payload.' }, 400);
+    }
+
+    const rawBody = await context.request.text();
+    const apiKey = (context.env && context.env.NEXSORA_PUBLIC_API_KEY) || '';
+    const clientIp = context.request.headers.get('CF-Connecting-IP') || '';
+
+    const upstreamRes = await fetch(UPSTREAM_CHAT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-NEXSORA-KEY': apiKey,
+        'X-Forwarded-For': clientIp,
+      },
+      body: rawBody,
+    });
+
+    const upstreamText = await upstreamRes.text();
+    return new Response(upstreamText, {
+      status: upstreamRes.status,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        ...CORS_HEADERS,
+      },
+    });
+  } catch (err) {
+    return jsonResponse(
+      {
+        success: false,
+        error: 'AI chat service is temporarily unavailable.',
+      },
+      502
+    );
+  }
+}
+
+export async function onRequest() {
+  return jsonResponse({ success: false, error: 'Method not allowed.' }, 405);
+}
