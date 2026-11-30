@@ -1,0 +1,16 @@
+# NEXSORA (https://nexsorasolution.com): AI Assistant Context Pointer
+
+Before making ANY edit in this repository, read these files in order:
+
+1. AGENT.md: non-negotiable rules and guardrails (zero-build, clean folder routing, shared shell sync, unique SVG IDs, SEO/a11y)
+2. ARCHITECTURE.md: directory tree, design tokens, CSS classes, main.js initializers and DOM hooks, /contact query params, /api/contact schema
+3. BUSINESS_SPECS.md: the only allowed source for services, hosting prices/specs, and company facts
+
+Hard rules (summary; AGENT.md is authoritative):
+- Static HTML5 + /assets/css/styles.css + /assets/js/main.js (Vanilla ES6). No frameworks, bundlers, or npm builds unless explicitly requested.
+- Pages live at <route>/index.html. Links and assets are root-relative (/about, /assets/...). Never use .html links or ./ ../ paths.
+- Header, logo, mobile drawer, and footer changes must be mirrored across all 7 HTML files.
+- Inline SVG gradient/clip/filter IDs must be unique per page.
+- One <h1> per page. Keep JSON-LD valid and in sync with visible content (FAQs, prices).
+- Keep aria-expanded / aria-hidden / aria-pressed in sync. Every animation needs a prefers-reduced-motion override.
+- Never invent prices, specs, plans, or client metrics. Append new CSS at the bottom of styles.css.
